@@ -22,7 +22,7 @@ class ToolState {
     this.tool = ToolType.rectangle,
     this.color = const Color(0xFFFF3B30), // iOS-style red
     this.strokeWidth = 6, // larger default for high-DPI phone screens
-    this.fontSize = 32,
+    this.fontSize = 72, // large enough to read on high-DPI phone photos
   });
 
   final ToolType tool;

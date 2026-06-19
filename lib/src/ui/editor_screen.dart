@@ -323,7 +323,7 @@ class _Toolbar extends ConsumerWidget {
 
   // Scaled up for high-DPI phone screens.
   static const _strokePresets = [6.0, 12.0, 20.0];
-  static const _fontPresets = [24.0, 32.0, 48.0];
+  static const _fontPresets = [48.0, 72.0, 96.0, 144.0];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
