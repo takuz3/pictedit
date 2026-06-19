@@ -11,6 +11,9 @@ enum ToolType {
   circle,
   text,
   callout,
+
+  /// Black-out / redact: draws a solid filled rectangle to obscure content.
+  redact,
 }
 
 /// The active tool plus the style new annotations are created with.
@@ -18,8 +21,8 @@ class ToolState {
   const ToolState({
     this.tool = ToolType.rectangle,
     this.color = const Color(0xFFFF3B30), // iOS-style red
-    this.strokeWidth = 4,
-    this.fontSize = 24,
+    this.strokeWidth = 6, // larger default for high-DPI phone screens
+    this.fontSize = 32,
   });
 
   final ToolType tool;

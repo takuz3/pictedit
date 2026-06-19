@@ -127,16 +127,20 @@ final class ArrowAnnotation extends StrokedAnnotation {
   int get hashCode => Object.hash(id, color, strokeWidth, start, end);
 }
 
-/// A rectangle defined by its bounding [rect].
+/// A rectangle defined by its bounding [rect]. When [filled] is true it is drawn
+/// as a solid block (used by the redact / black-out tool to fully obscure
+/// content); otherwise it is a stroked outline.
 final class RectangleAnnotation extends StrokedAnnotation {
   const RectangleAnnotation({
     required super.id,
     required super.color,
     required super.strokeWidth,
     required this.rect,
+    this.filled = false,
   });
 
   final Rect rect;
+  final bool filled;
 
   @override
   Rect get bounds => rect;
@@ -153,12 +157,14 @@ final class RectangleAnnotation extends StrokedAnnotation {
     Color? color,
     double? strokeWidth,
     Rect? rect,
+    bool? filled,
   }) {
     return RectangleAnnotation(
       id: id,
       color: color ?? this.color,
       strokeWidth: strokeWidth ?? this.strokeWidth,
       rect: rect ?? this.rect,
+      filled: filled ?? this.filled,
     );
   }
 
@@ -169,22 +175,26 @@ final class RectangleAnnotation extends StrokedAnnotation {
           other.id == id &&
           other.color == color &&
           other.strokeWidth == strokeWidth &&
-          other.rect == rect;
+          other.rect == rect &&
+          other.filled == filled;
 
   @override
-  int get hashCode => Object.hash(id, color, strokeWidth, rect);
+  int get hashCode => Object.hash(id, color, strokeWidth, rect, filled);
 }
 
 /// An ellipse inscribed in its bounding [rect] (a circle when [rect] is square).
+/// When [filled] is true it is drawn as a solid block (redact / black-out).
 final class CircleAnnotation extends StrokedAnnotation {
   const CircleAnnotation({
     required super.id,
     required super.color,
     required super.strokeWidth,
     required this.rect,
+    this.filled = false,
   });
 
   final Rect rect;
+  final bool filled;
 
   @override
   Rect get bounds => rect;
@@ -206,12 +216,14 @@ final class CircleAnnotation extends StrokedAnnotation {
     Color? color,
     double? strokeWidth,
     Rect? rect,
+    bool? filled,
   }) {
     return CircleAnnotation(
       id: id,
       color: color ?? this.color,
       strokeWidth: strokeWidth ?? this.strokeWidth,
       rect: rect ?? this.rect,
+      filled: filled ?? this.filled,
     );
   }
 
@@ -222,10 +234,11 @@ final class CircleAnnotation extends StrokedAnnotation {
           other.id == id &&
           other.color == color &&
           other.strokeWidth == strokeWidth &&
-          other.rect == rect;
+          other.rect == rect &&
+          other.filled == filled;
 
   @override
-  int get hashCode => Object.hash(id, color, strokeWidth, rect);
+  int get hashCode => Object.hash(id, color, strokeWidth, rect, filled);
 }
 
 /// A free-floating text overlay anchored at its top-left [position].

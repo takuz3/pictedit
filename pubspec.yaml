@@ -38,6 +38,7 @@ dependencies:
   image: ^4.8.0
   image_picker: ^1.2.2
   share_plus: ^13.1.0
+  gal: ^2.3.2
 
 dev_dependencies:
   flutter_test:

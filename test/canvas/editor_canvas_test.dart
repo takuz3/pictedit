@@ -73,6 +73,33 @@ void main() {
     expect(state.selectedId, state.annotations.single.id);
   });
 
+  testWidgets('redact tool draws a solid black filled rectangle',
+      (tester) async {
+    await pumpCanvas(tester);
+    container.read(toolControllerProvider.notifier).selectTool(ToolType.redact);
+    await tester.drag(find.byType(EditorCanvas), const Offset(120, 80));
+    await tester.pump();
+
+    final a = container.read(editorControllerProvider).annotations.single
+        as RectangleAnnotation;
+    expect(a.filled, isTrue);
+    expect(a.color, const Color(0xFF000000));
+  });
+
+  testWidgets('placing text switches the active tool back to select',
+      (tester) async {
+    await pumpCanvas(tester);
+    container.read(toolControllerProvider.notifier).selectTool(ToolType.text);
+
+    await tester.tap(find.byType(EditorCanvas));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(toolControllerProvider).tool, ToolType.select);
+  });
+
   testWidgets('text tool: cancelling the editor creates nothing',
       (tester) async {
     await pumpCanvas(tester);

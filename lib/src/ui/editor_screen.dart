@@ -9,11 +9,12 @@ import '../models/annotation.dart';
 import '../state/crop_controller.dart';
 import '../state/editor_controller.dart';
 import '../state/export_settings_controller.dart';
+import '../state/peek_controller.dart';
 import '../state/tool_controller.dart';
 import 'export_settings_dialog.dart';
 import 'text_input_dialog.dart';
 
-enum _MenuAction { loadImage, exportImage, clearAll }
+enum _MenuAction { loadImage, exportImage, saveToGallery, clearAll }
 
 /// Top-level editing screen: a toolbar over the interactive canvas.
 class EditorScreen extends ConsumerWidget {
@@ -29,84 +30,104 @@ class EditorScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(cropping ? 'Crop' : 'pictedit'),
-        actions: cropping
-            ? [
-                IconButton(
-                  tooltip: 'Cancel crop',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => _cancelCrop(ref),
-                ),
-                IconButton(
-                  tooltip: 'Apply crop',
-                  icon: const Icon(Icons.check),
-                  onPressed: () => _applyCrop(context, ref),
-                ),
-              ]
-            : [
-                IconButton(
-                  tooltip: 'Crop',
-                  icon: const Icon(Icons.crop),
-                  onPressed: hasImage ? () => _enterCrop(ref) : null,
-                ),
-                IconButton(
-                  tooltip: 'Edit text',
-                  icon: const Icon(Icons.edit_note),
-                  onPressed: canEditText
-                      ? () => _editSelectedText(context, ref)
-                      : null,
-                ),
-                IconButton(
-                  tooltip: 'Undo',
-                  icon: const Icon(Icons.undo),
-                  onPressed: state.canUndo ? controller.undo : null,
-                ),
-                IconButton(
-                  tooltip: 'Redo',
-                  icon: const Icon(Icons.redo),
-                  onPressed: state.canRedo ? controller.redo : null,
-                ),
-                IconButton(
-                  tooltip: 'Delete selected',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: state.selectedId == null
-                      ? null
-                      : () => controller.remove(state.selectedId!),
-                ),
-                PopupMenuButton<_MenuAction>(
-                  onSelected: (action) => _onMenu(context, ref, action),
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: _MenuAction.loadImage,
-                      child: ListTile(
-                        leading: Icon(Icons.image_outlined),
-                        title: Text('Load image…'),
+        // No app-name title: action icons span the full bar width.
+        automaticallyImplyLeading: false,
+        titleSpacing: 8,
+        title: cropping
+            ? Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: 'Cancel crop',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => _cancelCrop(ref),
+                  ),
+                  const Text('Crop'),
+                  IconButton(
+                    tooltip: 'Apply crop',
+                    icon: const Icon(Icons.check),
+                    onPressed: () => _applyCrop(context, ref),
+                  ),
+                ],
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: 'Crop',
+                    icon: const Icon(Icons.crop),
+                    onPressed: hasImage ? () => _enterCrop(ref) : null,
+                  ),
+                  _PeekButton(enabled: hasImage),
+                  IconButton(
+                    tooltip: 'Edit text',
+                    icon: const Icon(Icons.edit_note),
+                    onPressed: canEditText
+                        ? () => _editSelectedText(context, ref)
+                        : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Undo',
+                    icon: const Icon(Icons.undo),
+                    onPressed: state.canUndo ? controller.undo : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Redo',
+                    icon: const Icon(Icons.redo),
+                    onPressed: state.canRedo ? controller.redo : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Delete selected',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: state.selectedId == null
+                        ? null
+                        : () => controller.remove(state.selectedId!),
+                  ),
+                  PopupMenuButton<_MenuAction>(
+                    onSelected: (action) => _onMenu(context, ref, action),
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: _MenuAction.loadImage,
+                        child: ListTile(
+                          leading: Icon(Icons.image_outlined),
+                          title: Text('Load image…'),
+                        ),
                       ),
-                    ),
-                    PopupMenuItem(
-                      value: _MenuAction.exportImage,
-                      enabled: hasImage,
-                      child: const ListTile(
-                        leading: Icon(Icons.ios_share),
-                        title: Text('Export / Share…'),
+                      PopupMenuItem(
+                        value: _MenuAction.saveToGallery,
+                        enabled: hasImage,
+                        child: const ListTile(
+                          leading: Icon(Icons.download),
+                          title: Text('Save to Gallery'),
+                        ),
                       ),
-                    ),
-                    const PopupMenuDivider(),
-                    PopupMenuItem(
-                      value: _MenuAction.clearAll,
-                      enabled: state.annotations.isNotEmpty,
-                      child: const ListTile(
-                        leading: Icon(Icons.layers_clear),
-                        title: Text('Clear annotations'),
+                      PopupMenuItem(
+                        value: _MenuAction.exportImage,
+                        enabled: hasImage,
+                        child: const ListTile(
+                          leading: Icon(Icons.ios_share),
+                          title: Text('Export / Share…'),
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: _MenuAction.clearAll,
+                        enabled: state.annotations.isNotEmpty,
+                        child: const ListTile(
+                          leading: Icon(Icons.layers_clear),
+                          title: Text('Clear annotations'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
       ),
       // SafeArea keeps the toolbar and canvas clear of the status bar / notch
-      // and the bottom home indicator on iOS and Android.
+      // and the home indicator; the extra bottom margin keeps crop/drag handles
+      // away from the Android gesture bar.
       body: const SafeArea(
+        minimum: EdgeInsets.only(bottom: 24),
         child: Column(
           children: [
             _Toolbar(),
@@ -126,6 +147,8 @@ class EditorScreen extends ConsumerWidget {
         _loadImage(context, ref);
       case _MenuAction.exportImage:
         _export(context, ref);
+      case _MenuAction.saveToGallery:
+        _saveToGallery(context, ref);
       case _MenuAction.clearAll:
         ref.read(editorControllerProvider.notifier).clear();
     }
@@ -178,6 +201,32 @@ class EditorScreen extends ConsumerWidget {
     }
   }
 
+  /// Renders with the remembered settings and saves straight to the device
+  /// gallery (more discoverable than the share sheet on Android).
+  Future<void> _saveToGallery(BuildContext context, WidgetRef ref) async {
+    final loaded = ref.read(editorControllerProvider).image;
+    if (loaded == null) {
+      _snack(context, 'Load an image first');
+      return;
+    }
+    try {
+      final bytes = await AnnotationExporter.export(
+        imageSize: loaded.size,
+        annotations: ref.read(editorControllerProvider).annotations,
+        image: loaded.image,
+        settings: ref.read(exportSettingsProvider),
+      );
+      await ImageIO.saveToGallery(
+        bytes,
+        name: 'pictedit_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      if (!context.mounted) return;
+      _snack(context, 'Saved to Gallery');
+    } catch (_) {
+      if (context.mounted) _snack(context, 'Save to Gallery failed');
+    }
+  }
+
   // --- Crop -----------------------------------------------------------------
 
   void _enterCrop(WidgetRef ref) {
@@ -226,6 +275,30 @@ class EditorScreen extends ConsumerWidget {
   }
 }
 
+/// Eye button that hides annotations while held, revealing the base image so
+/// the user can verify nothing (e.g. a redaction) was missed.
+class _PeekButton extends ConsumerWidget {
+  const _PeekButton({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(peekControllerProvider.notifier);
+    return Listener(
+      onPointerDown: enabled ? (_) => notifier.set(true) : null,
+      onPointerUp: (_) => notifier.set(false),
+      onPointerCancel: (_) => notifier.set(false),
+      child: IconButton(
+        tooltip: 'Hold to preview the original',
+        icon: const Icon(Icons.visibility),
+        // Press-and-hold drives the peek (via the Listener); a plain tap no-ops.
+        onPressed: enabled ? () {} : null,
+      ),
+    );
+  }
+}
+
 class _Toolbar extends ConsumerWidget {
   const _Toolbar();
 
@@ -236,6 +309,7 @@ class _Toolbar extends ConsumerWidget {
     ToolType.arrow: Icons.north_east,
     ToolType.text: Icons.title,
     ToolType.callout: Icons.chat_bubble_outline,
+    ToolType.redact: Icons.square, // solid square = black-out / redact
   };
 
   static const _palette = [
@@ -247,8 +321,9 @@ class _Toolbar extends ConsumerWidget {
     Color(0xFFFFFFFF), // white
   ];
 
-  static const _strokePresets = [2.0, 4.0, 8.0];
-  static const _fontPresets = [16.0, 24.0, 36.0];
+  // Scaled up for high-DPI phone screens.
+  static const _strokePresets = [6.0, 12.0, 20.0];
+  static const _fontPresets = [24.0, 32.0, 48.0];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

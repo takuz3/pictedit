@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -45,5 +46,15 @@ class ImageIO {
       ),
     );
     return result.status != ShareResultStatus.dismissed;
+  }
+
+  /// Saves the exported image directly to the device gallery / camera roll.
+  /// gal detects the format (PNG/JPEG) from the bytes. Throws [GalException] on
+  /// permission denial or failure, which the caller surfaces via a SnackBar.
+  static Future<void> saveToGallery(
+    Uint8List bytes, {
+    String name = 'pictedit',
+  }) {
+    return Gal.putImageBytes(bytes, name: name);
   }
 }

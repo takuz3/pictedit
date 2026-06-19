@@ -6,6 +6,7 @@ import '../models/annotation.dart';
 import '../models/annotation_styling.dart';
 import '../state/crop_controller.dart';
 import '../state/editor_controller.dart';
+import '../state/peek_controller.dart';
 import '../state/tool_controller.dart';
 import '../ui/text_input_dialog.dart';
 import '../util/id.dart';
@@ -68,6 +69,28 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
   /// Handle hit radius in display pixels.
   static const double _handleHitRadius = 16;
 
+  // --- Zoom / pan state -----------------------------------------------------
+  static const double _minScale = 1.0;
+  static const double _maxScale = 5.0;
+
+  /// Movement (scene px) below which a single-finger gesture is treated as a tap.
+  static const double _tapSlop = 6;
+
+  final TransformationController _viewTransform = TransformationController();
+
+  /// True while a two-finger zoom/pan gesture is in progress.
+  bool _zooming = false;
+
+  /// Cumulative scale reported at the last zoom update (to derive per-frame delta).
+  double _lastGestureScale = 1.0;
+
+  /// Whether the current single-finger gesture has moved past [_tapSlop] and is
+  /// therefore an edit (drag) rather than a tap.
+  bool _editStarted = false;
+
+  /// The viewport size, used to clamp panning.
+  Size _viewportSize = Size.zero;
+
   // --- Crop state -----------------------------------------------------------
   /// Crop box as it was when the crop gesture began.
   Rect? _cropOriginal;
@@ -81,6 +104,7 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
   @override
   void dispose() {
     _draft.dispose();
+    _viewTransform.dispose();
     super.dispose();
   }
 
@@ -94,16 +118,26 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
   );
 
   // --- Gesture handling -----------------------------------------------------
+  //
+  // Single-finger gestures (draw / select / move / resize / crop) are routed
+  // here in *scene* coordinates — the canvas's own space, already corrected for
+  // any zoom/pan by InteractiveViewer's TransformationController. Two-finger
+  // gestures are handled separately as zoom/pan (see [_applyZoom]).
 
-  void _onPanStart(DragStartDetails details, CoordinateMapper mapper) {
+  /// Begins a single-finger edit using [_pointerDownDisplay] (the raw down
+  /// position captured before any slop, in scene space).
+  void _editBegin(CoordinateMapper mapper) {
+    final down = _pointerDownDisplay;
+    if (down == null) return;
+
     final cropBox = ref.read(cropControllerProvider);
     if (cropBox != null) {
-      _cropPanStart(details, mapper, cropBox);
+      _cropBegin(down, mapper, cropBox);
       return;
     }
     final tool = ref.read(toolControllerProvider);
     if (tool.isDrawingTool) {
-      final start = mapper.clampToImage(mapper.toImage(details.localPosition));
+      final start = mapper.clampToImage(mapper.toImage(down));
       _mode = _DragMode.draw;
       _dragStart = start;
       _dragTool = tool;
@@ -111,23 +145,22 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
       _draft.value = _buildDraft(tool, _draftId!, start, start);
       return;
     }
-    _selectPanStart(details, mapper);
+    _selectBegin(down, mapper);
   }
 
   /// Select tool: decide whether the drag resizes (handle), moves (body) or
-  /// deselects (empty canvas).
-  void _selectPanStart(DragStartDetails details, CoordinateMapper mapper) {
+  /// deselects (empty canvas). [down] is in scene space.
+  void _selectBegin(Offset down, CoordinateMapper mapper) {
     final editor = ref.read(editorControllerProvider.notifier);
     final state = ref.read(editorControllerProvider);
-    final downDisplay = _pointerDownDisplay ?? details.localPosition;
-    final imagePoint = mapper.toImage(downDisplay);
+    final imagePoint = mapper.toImage(down);
 
     // 1) A resize handle of the current selection takes priority.
     final selected = state.selected;
     if (selected != null) {
       for (final handle in handlesFor(selected)) {
         final handleDisplay = mapper.toDisplay(handle.position);
-        if ((handleDisplay - downDisplay).distance <= _handleHitRadius) {
+        if ((handleDisplay - down).distance <= _handleHitRadius) {
           _mode = _DragMode.resize;
           _editOriginal = selected;
           _activeHandle = handle.kind;
@@ -159,24 +192,19 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
 
   // --- Crop gestures --------------------------------------------------------
 
-  void _cropPanStart(
-    DragStartDetails details,
-    CoordinateMapper mapper,
-    Rect cropBox,
-  ) {
-    final downDisplay = _pointerDownDisplay ?? details.localPosition;
+  void _cropBegin(Offset down, CoordinateMapper mapper, Rect cropBox) {
     _cropOriginal = cropBox;
 
     // A handle takes priority over moving the whole box.
     for (final entry in cropHandlePositions(cropBox).entries) {
       final handleDisplay = mapper.toDisplay(entry.value);
-      if ((handleDisplay - downDisplay).distance <= _handleHitRadius) {
+      if ((handleDisplay - down).distance <= _handleHitRadius) {
         _cropHandle = entry.key;
         return;
       }
     }
     // Otherwise, dragging inside the box moves it.
-    final imagePoint = mapper.toImage(downDisplay);
+    final imagePoint = mapper.toImage(down);
     if (cropBox.contains(imagePoint)) {
       _cropMoveStart = imagePoint;
     } else {
@@ -184,16 +212,16 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     }
   }
 
-  void _cropPanUpdate(DragUpdateDetails details, CoordinateMapper mapper) {
+  void _cropUpdate(Offset scene, CoordinateMapper mapper) {
     final original = _cropOriginal;
     if (original == null) return;
     final crop = ref.read(cropControllerProvider.notifier);
     final imageSize = mapper.imageSize;
     if (_cropHandle != null) {
-      final point = mapper.toImage(details.localPosition);
+      final point = mapper.toImage(scene);
       crop.update(resizeCropBox(original, _cropHandle!, point, imageSize));
     } else if (_cropMoveStart != null) {
-      final current = mapper.toImage(details.localPosition);
+      final current = mapper.toImage(scene);
       crop.update(moveCropBox(original, current - _cropMoveStart!, imageSize));
     }
   }
@@ -204,9 +232,10 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     _cropMoveStart = null;
   }
 
-  void _onPanUpdate(DragUpdateDetails details, CoordinateMapper mapper) {
+  /// Updates a single-finger edit with the current pointer in [scene] space.
+  void _editUpdate(Offset scene, CoordinateMapper mapper) {
     if (_cropOriginal != null) {
-      _cropPanUpdate(details, mapper);
+      _cropUpdate(scene, mapper);
       return;
     }
     switch (_mode) {
@@ -214,35 +243,33 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
         final start = _dragStart;
         final tool = _dragTool;
         if (start == null || tool == null) return;
-        final current = mapper.clampToImage(
-          mapper.toImage(details.localPosition),
-        );
+        final current = mapper.clampToImage(mapper.toImage(scene));
         _draft.value = _buildDraft(tool, _draftId!, start, current);
       case _DragMode.move:
-        _updateMove(details, mapper);
+        _updateMove(scene, mapper);
       case _DragMode.resize:
-        _updateResize(details, mapper);
+        _updateResize(scene, mapper);
       case _DragMode.none:
         break;
     }
   }
 
-  void _updateMove(DragUpdateDetails details, CoordinateMapper mapper) {
+  void _updateMove(Offset scene, CoordinateMapper mapper) {
     final original = _editOriginal;
     final start = _moveStartImage;
     if (original == null || start == null) return;
-    final current = mapper.toImage(details.localPosition);
+    final current = mapper.toImage(scene);
     final delta = _clampMoveDelta(original, current - start, mapper.imageSize);
     ref
         .read(editorControllerProvider.notifier)
         .liveReplace(original.translate(delta));
   }
 
-  void _updateResize(DragUpdateDetails details, CoordinateMapper mapper) {
+  void _updateResize(Offset scene, CoordinateMapper mapper) {
     final original = _editOriginal;
     final handle = _activeHandle;
     if (original == null || handle == null) return;
-    final point = mapper.clampToImage(mapper.toImage(details.localPosition));
+    final point = mapper.clampToImage(mapper.toImage(scene));
     ref
         .read(editorControllerProvider.notifier)
         .liveReplace(applyHandleDrag(original, handle, point));
@@ -260,7 +287,7 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     return Offset(dx, dy);
   }
 
-  void _onPanEnd(DragEndDetails details) {
+  void _editEnd() {
     if (_cropOriginal != null) {
       _resetCropDrag(); // crop box is committed only via Apply
       return;
@@ -290,6 +317,19 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     }
   }
 
+  /// Abandons an in-progress single-finger edit (e.g. when a second finger lands
+  /// and the gesture becomes a zoom).
+  void _cancelEdit() {
+    if (_cropOriginal != null) {
+      _resetCropDrag();
+      return;
+    }
+    if (_mode == _DragMode.move || _mode == _DragMode.resize) {
+      ref.read(editorControllerProvider.notifier).endTransaction();
+    }
+    _resetDrag();
+  }
+
   void _resetDrag() {
     _mode = _DragMode.none;
     _draft.value = null;
@@ -301,11 +341,97 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     _moveStartImage = null;
   }
 
-  void _onTapUp(TapUpDetails details, CoordinateMapper mapper) {
+  // --- InteractiveViewer interaction routing --------------------------------
+  //
+  // InteractiveViewer's own pan/scale are disabled; we drive the transform
+  // ourselves so single-finger gestures can draw while two-finger gestures
+  // zoom/pan. The recognizer still reports via these callbacks.
+
+  void _onInteractionStart(ScaleStartDetails d, CoordinateMapper mapper) {
+    _editStarted = false;
+    if (d.pointerCount >= 2) {
+      _zooming = true;
+      _lastGestureScale = 1.0;
+    } else {
+      _zooming = false;
+    }
+  }
+
+  void _onInteractionUpdate(ScaleUpdateDetails d, CoordinateMapper mapper) {
+    if (d.pointerCount >= 2) {
+      // Zoom is suspended while cropping to keep crop handles unambiguous.
+      if (ref.read(cropControllerProvider) != null) return;
+      if (!_zooming) {
+        // A second finger landed mid-edit: abandon the edit and start zooming.
+        _zooming = true;
+        _lastGestureScale = 1.0;
+        if (_editStarted) _cancelEdit();
+        _editStarted = false;
+      }
+      _applyZoom(d);
+      return;
+    }
+    if (_zooming) return; // wait until all fingers lift
+
+    final scene = _viewTransform.toScene(d.localFocalPoint);
+    final down = _pointerDownDisplay;
+    if (!_editStarted) {
+      // Ignore tiny movement so a tap is not mistaken for a drag.
+      if (down != null && (scene - down).distance < _tapSlop) return;
+      _editBegin(mapper);
+      _editStarted = true;
+    }
+    _editUpdate(scene, mapper);
+  }
+
+  void _onInteractionEnd(ScaleEndDetails d) {
+    if (_zooming) {
+      if (d.pointerCount == 0) _zooming = false;
+      return;
+    }
+    if (_editStarted) {
+      _editEnd();
+    } else {
+      _handleTap(); // no movement -> it was a tap
+    }
+    _editStarted = false;
+  }
+
+  /// Applies an incremental two-finger zoom (about the focal point) plus pan,
+  /// clamped to [_minScale].._maxScale and kept within the viewport.
+  void _applyZoom(ScaleUpdateDetails d) {
+    final deltaScale = _lastGestureScale == 0 ? 1.0 : d.scale / _lastGestureScale;
+    _lastGestureScale = d.scale;
+
+    final m = _viewTransform.value;
+    final currentScale = m.getMaxScaleOnAxis();
+    final newScale = (currentScale * deltaScale).clamp(_minScale, _maxScale);
+    final applied = currentScale == 0 ? 1.0 : newScale / currentScale;
+
+    final focal = d.localFocalPoint; // viewport space
+    // Scale about the focal point, then pan by the focal movement (viewport).
+    var tx = focal.dx - applied * (focal.dx - m.storage[12]) + d.focalPointDelta.dx;
+    var ty = focal.dy - applied * (focal.dy - m.storage[13]) + d.focalPointDelta.dy;
+
+    // Keep the scaled content covering the viewport (no empty margins).
+    final minTx = _viewportSize.width * (1 - newScale);
+    final minTy = _viewportSize.height * (1 - newScale);
+    tx = tx.clamp(minTx, 0.0);
+    ty = ty.clamp(minTy, 0.0);
+
+    _viewTransform.value = Matrix4.identity()
+      ..translateByDouble(tx, ty, 0, 1)
+      ..scaleByDouble(newScale, newScale, 1, 1);
+  }
+
+  void _handleTap() {
     // No annotation edits while in crop mode.
     if (ref.read(cropControllerProvider) != null) return;
+    final down = _pointerDownDisplay;
+    if (down == null) return;
+    final mapper = _mapperFor(_viewportSize, ref.read(editorControllerProvider).image);
     final tool = ref.read(toolControllerProvider);
-    final point = mapper.clampToImage(mapper.toImage(details.localPosition));
+    final point = mapper.clampToImage(mapper.toImage(down));
     switch (tool.tool) {
       case ToolType.select:
         final hit = hitTestTopmost(
@@ -341,6 +467,7 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
       case ToolType.rectangle:
       case ToolType.circle:
       case ToolType.arrow:
+      case ToolType.redact:
         break; // these are created by dragging
     }
   }
@@ -358,6 +485,9 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     final annotation = base.withText(text);
     controller.add(annotation);
     controller.select(annotation.id);
+    // After placing text, switch to the select tool so the next tap moves the
+    // annotation instead of opening the editor again.
+    ref.read(toolControllerProvider.notifier).selectTool(ToolType.select);
   }
 
   /// Builds the in-progress annotation for the dragging tool. Returns null for
@@ -386,6 +516,15 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
           start: start,
           end: end,
         );
+      case ToolType.redact:
+        // A solid black rectangle that fully obscures whatever it covers.
+        return RectangleAnnotation(
+          id: id,
+          color: const Color(0xFF000000),
+          strokeWidth: tool.strokeWidth,
+          rect: Rect.fromPoints(start, end),
+          filled: true,
+        );
       case ToolType.callout:
         // Drag from the point being annotated (anchor) to the bubble's
         // top-left (end). Text is filled in after the drag completes.
@@ -409,51 +548,71 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     final loaded = state.image;
     final cropBox = ref.watch(cropControllerProvider);
     final cropping = cropBox != null;
+    final peeking = ref.watch(peekControllerProvider);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final displaySize = constraints.biggest;
+        _viewportSize = displaySize;
         final mapper = _mapperFor(displaySize, loaded);
 
-        return Listener(
-          // Capture the raw down position before the pan slop is consumed.
+        // Peeking hides annotations to reveal the underlying base image.
+        final annotations =
+            peeking ? const <Annotation>[] : state.annotations;
+
+        // Listener captures the raw pointer-down (scene space) for precise hit
+        // testing; painting fills the canvas.
+        final content = Listener(
+          behavior: HitTestBehavior.opaque,
           onPointerDown: (e) => _pointerDownDisplay = e.localPosition,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _onTapUp(d, mapper),
-            onPanStart: (d) => _onPanStart(d, mapper),
-            onPanUpdate: (d) => _onPanUpdate(d, mapper),
-            onPanEnd: _onPanEnd,
-            child: RepaintBoundary(
-              child: SizedBox.fromSize(
-                size: displaySize,
-                child: Stack(
-                  children: [
-                    // Annotations (dimmed while cropping).
-                    Opacity(
-                      opacity: cropping ? 0.35 : 1.0,
-                      child: CustomPaint(
-                        size: displaySize,
-                        painter: AnnotationPainter(
-                          mapper: mapper,
-                          annotations: state.annotations,
-                          draft: _draft,
-                          image: loaded?.image,
-                          // Hide selection chrome under the crop mask.
-                          selectedId: cropping ? null : state.selectedId,
-                        ),
+          child: RepaintBoundary(
+            child: SizedBox.fromSize(
+              size: displaySize,
+              child: Stack(
+                children: [
+                  // Annotations (dimmed while cropping, hidden while peeking).
+                  Opacity(
+                    opacity: cropping ? 0.35 : 1.0,
+                    child: CustomPaint(
+                      size: displaySize,
+                      painter: AnnotationPainter(
+                        mapper: mapper,
+                        annotations: annotations,
+                        draft: _draft,
+                        image: loaded?.image,
+                        // Hide selection chrome under the crop mask / on peek.
+                        selectedId:
+                            (cropping || peeking) ? null : state.selectedId,
                       ),
                     ),
-                    if (cropping)
-                      CustomPaint(
-                        size: displaySize,
-                        painter: CropPainter(mapper: mapper, cropBox: cropBox),
-                      ),
-                  ],
-                ),
+                  ),
+                  if (cropping)
+                    CustomPaint(
+                      size: displaySize,
+                      painter: CropPainter(mapper: mapper, cropBox: cropBox),
+                    ),
+                ],
               ),
             ),
           ),
+        );
+
+        // InteractiveViewer renders our transform (driven manually via
+        // [_viewTransform]); its own pan/scale are disabled so single-finger
+        // gestures can draw. Two-finger gestures zoom/pan (handled in
+        // [_onInteractionUpdate] / [_applyZoom]). Because all pointer positions
+        // are converted through the same controller (toScene), the existing
+        // CoordinateMapper / hit-testing stays correct at any zoom. Zoom is
+        // suspended while cropping to keep crop handles unambiguous.
+        return InteractiveViewer(
+          transformationController: _viewTransform,
+          panEnabled: false,
+          scaleEnabled: false,
+          clipBehavior: Clip.hardEdge,
+          onInteractionStart: (d) => _onInteractionStart(d, mapper),
+          onInteractionUpdate: (d) => _onInteractionUpdate(d, mapper),
+          onInteractionEnd: _onInteractionEnd,
+          child: content,
         );
       },
     );

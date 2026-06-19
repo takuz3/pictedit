@@ -74,6 +74,14 @@ void main() {
         ),
       );
     });
+
+    test('filled defaults to false and participates in equality/copyWith', () {
+      expect(rect.filled, isFalse);
+      final redacted = rect.copyWith(filled: true);
+      expect(redacted.filled, isTrue);
+      expect(redacted, isNot(rect));
+      expect(redacted.translate(const Offset(1, 1)).filled, isTrue);
+    });
   });
 
   group('CircleAnnotation', () {

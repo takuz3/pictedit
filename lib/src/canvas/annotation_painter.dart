@@ -120,12 +120,24 @@ class AnnotationPainter extends CustomPainter {
     ..isAntiAlias = true;
 
   void _paintRectangle(Canvas canvas, RectangleAnnotation a) {
-    canvas.drawRect(mapper.toDisplayRect(a.rect), _strokePaint(a));
+    canvas.drawRect(
+      mapper.toDisplayRect(a.rect),
+      a.filled ? _fillPaint(a.color) : _strokePaint(a),
+    );
   }
 
   void _paintCircle(Canvas canvas, CircleAnnotation a) {
-    canvas.drawOval(mapper.toDisplayRect(a.rect), _strokePaint(a));
+    canvas.drawOval(
+      mapper.toDisplayRect(a.rect),
+      a.filled ? _fillPaint(a.color) : _strokePaint(a),
+    );
   }
+
+  /// Opaque fill used by the redact / black-out tool to fully obscure content.
+  Paint _fillPaint(Color color) => Paint()
+    ..style = PaintingStyle.fill
+    ..color = color
+    ..isAntiAlias = true;
 
   void _paintArrow(Canvas canvas, ArrowAnnotation a) {
     final start = mapper.toDisplay(a.start);
