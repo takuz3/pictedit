@@ -30,12 +30,12 @@ class _ExportSettingsDialogState extends State<_ExportSettingsDialog> {
   Widget build(BuildContext context) {
     final isJpeg = _settings.format == ExportFormat.jpeg;
     return AlertDialog(
-      title: const Text('Export'),
+      title: const Text('共有・書き出し'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Format'),
+          const Text('形式'),
           const SizedBox(height: 8),
           SegmentedButton<ExportFormat>(
             segments: const [
@@ -56,7 +56,7 @@ class _ExportSettingsDialogState extends State<_ExportSettingsDialog> {
           ),
           if (isJpeg) ...[
             const SizedBox(height: 16),
-            Text('Quality: ${_settings.quality}'),
+            Text('画質: ${_settings.quality}'),
             Slider(
               min: 1,
               max: 100,
@@ -68,13 +68,13 @@ class _ExportSettingsDialogState extends State<_ExportSettingsDialog> {
             ),
           ],
           const SizedBox(height: 16),
-          const Text('Max size (longest side)'),
+          const Text('最大サイズ（長辺）'),
           const SizedBox(height: 8),
           DropdownButton<int?>(
             isExpanded: true,
             value: _settings.maxDimension,
             items: [
-              const DropdownMenuItem(value: null, child: Text('Original size')),
+              const DropdownMenuItem(value: null, child: Text('元のサイズ')),
               for (final preset in ExportSettings.presetMaxDimensions)
                 DropdownMenuItem(value: preset, child: Text('$preset px')),
             ],
@@ -88,11 +88,11 @@ class _ExportSettingsDialogState extends State<_ExportSettingsDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: const Text('キャンセル'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_settings),
-          child: const Text('Save'),
+          child: const Text('書き出し'),
         ),
       ],
     );
