@@ -100,7 +100,7 @@ class EditorScreen extends ConsumerWidget {
                         child: const ListTile(
                           leading: Icon(Icons.download),
                           // Saves a separate copy (never overwrites the original).
-                          title: Text('コピーを保存'),
+                          title: Text('ギャラリーへ保存'),
                         ),
                       ),
                       PopupMenuItem(
@@ -257,7 +257,7 @@ class EditorScreen extends ConsumerWidget {
         name: 'pictedit_${DateTime.now().millisecondsSinceEpoch}',
       );
       if (!context.mounted) return;
-      _snack(context, '画像を保存しました');
+      _snack(context, 'ギャラリーに保存しました');
     } catch (_) {
       if (context.mounted) _snack(context, '画像の保存に失敗しました');
     }
@@ -298,7 +298,7 @@ class EditorScreen extends ConsumerWidget {
     final text = await showTextInputDialog(
       context,
       initialText: selected.text,
-      title: selected is CalloutAnnotation ? 'Callout' : 'Text',
+      title: selected is CalloutAnnotation ? '吹き出し' : 'テキスト',
     );
     if (text == null || text.trim().isEmpty) return;
     ref.read(editorControllerProvider.notifier).setSelectedText(text);

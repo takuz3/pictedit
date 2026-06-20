@@ -107,7 +107,7 @@ void main() {
 
     await tester.tap(find.byType(EditorCanvas));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('キャンセル'));
     await tester.pumpAndSettle();
 
     expect(container.read(editorControllerProvider).annotations, isEmpty);
