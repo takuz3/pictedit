@@ -11,10 +11,11 @@ import '../state/editor_controller.dart';
 import '../state/export_settings_controller.dart';
 import '../state/peek_controller.dart';
 import '../state/tool_controller.dart';
+import 'about_screen.dart';
 import 'export_settings_dialog.dart';
 import 'text_input_dialog.dart';
 
-enum _MenuAction { loadImage, exportImage, saveToGallery, clearAll, help }
+enum _MenuAction { loadImage, exportImage, saveToGallery, clearAll, help, about }
 
 /// Top-level editing screen: a toolbar over the interactive canvas.
 class EditorScreen extends ConsumerWidget {
@@ -126,6 +127,13 @@ class EditorScreen extends ConsumerWidget {
                           title: Text('使い方（Help）'),
                         ),
                       ),
+                      const PopupMenuItem(
+                        value: _MenuAction.about,
+                        child: ListTile(
+                          leading: Icon(Icons.info_outline),
+                          title: Text('このアプリについて'),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -161,6 +169,10 @@ class EditorScreen extends ConsumerWidget {
         ref.read(editorControllerProvider.notifier).clear();
       case _MenuAction.help:
         _showHelp(context);
+      case _MenuAction.about:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+        );
     }
   }
 
