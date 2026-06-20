@@ -14,7 +14,7 @@ import '../state/tool_controller.dart';
 import 'export_settings_dialog.dart';
 import 'text_input_dialog.dart';
 
-enum _MenuAction { loadImage, exportImage, saveToGallery, clearAll }
+enum _MenuAction { loadImage, exportImage, saveToGallery, clearAll, help }
 
 /// Top-level editing screen: a toolbar over the interactive canvas.
 class EditorScreen extends ConsumerWidget {
@@ -118,6 +118,14 @@ class EditorScreen extends ConsumerWidget {
                           title: Text('Clear annotations'),
                         ),
                       ),
+                      const PopupMenuDivider(),
+                      const PopupMenuItem(
+                        value: _MenuAction.help,
+                        child: ListTile(
+                          leading: Icon(Icons.help_outline),
+                          title: Text('使い方（Help）'),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -151,7 +159,19 @@ class EditorScreen extends ConsumerWidget {
         _saveToGallery(context, ref);
       case _MenuAction.clearAll:
         ref.read(editorControllerProvider.notifier).clear();
+      case _MenuAction.help:
+        _showHelp(context);
     }
+  }
+
+  // --- Help -----------------------------------------------------------------
+
+  /// A scrollable, rounded dialog explaining the app's features.
+  void _showHelp(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => const _HelpDialog(),
+    );
   }
 
   // --- Image loading --------------------------------------------------------
@@ -272,6 +292,133 @@ class EditorScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+/// A rounded, scrollable dialog that walks the user through PictEdit's
+/// features. Content is grouped into "basics" and "handy features".
+class _HelpDialog extends StatelessWidget {
+  const _HelpDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+      ),
+      title: const Text('PictEdit の使い方'),
+      // Constrain height so long content scrolls rather than overflowing.
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              _HelpSection('◆ 基本的な使い方'),
+              _HelpEntry(
+                '🎨 描画とカスタマイズ',
+                'ツールバーから矢印、四角、丸、テキストなどを選択して自由に書き込めます。'
+                    '下部のパレットで色や線の太さ（6, 12, 20）の変更も可能です。',
+              ),
+              _HelpEntry(
+                '✂️ 画像のトリミング',
+                '上部メニューの一番左にあるアイコンから、画像の必要な部分だけを切り抜くことができます。',
+              ),
+              _HelpEntry(
+                '↩️ 操作の取り消し・やり直し',
+                '間違えても大丈夫です。上部メニューの矢印アイコンで、いつでも前の状態に戻したり、やり直したりできます。',
+              ),
+              _HelpEntry(
+                '🗑️ 編集のクリア',
+                '上部メニューのゴミ箱アイコンで、追加した編集をすべて消去できます。',
+              ),
+              SizedBox(height: 8),
+              _HelpSection('◆ 便利な機能'),
+              _HelpEntry(
+                '📸 元画像との比較（Peek機能）',
+                '上部メニューにある「目のアイコン」を【長押し】している間だけ、'
+                    '編集前のオリジナル画像を表示して仕上がりを確認できます。',
+              ),
+              _HelpEntry(
+                '🔍 キャンバスの拡大・縮小（ズーム・パン）',
+                '画面を2本指でピンチイン・ピンチアウトすると、'
+                    'キャンバスを自由に拡大・縮小・移動して細かい編集ができます。',
+              ),
+              _HelpEntry(
+                '✍️ スムーズなテキスト入力',
+                'テキストを入力・確定すると、自動的に「移動ツール（矢印アイコン）」に切り替わるため、'
+                    'そのままスムーズに文字の位置を調整できます。',
+              ),
+              _HelpEntry(
+                '🛡️ 機密情報の隠蔽（黒塗り）',
+                'ツールバーの右端にある「塗りつぶし四角アイコン」を使うと、'
+                    '見せたくない顔やパスワードを完全に黒で塗りつぶせます。',
+              ),
+            ],
+          ),
+        ),
+      ),
+      actionsAlignment: MainAxisAlignment.end,
+      actions: [
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('閉じる（Close）'),
+        ),
+      ],
+    );
+  }
+}
+
+/// A bold section heading inside the help dialog.
+class _HelpSection extends StatelessWidget {
+  const _HelpSection(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+      ),
+    );
+  }
+}
+
+/// A single labelled feature explanation: bold title over a body paragraph.
+class _HelpEntry extends StatelessWidget {
+  const _HelpEntry(this.title, this.body);
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            body,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
+          ),
+        ],
+      ),
+    );
   }
 }
 
