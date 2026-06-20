@@ -196,7 +196,7 @@ class EditorScreen extends ConsumerWidget {
       // A new background starts a fresh document (resets history).
       ref.read(editorControllerProvider.notifier).loadImage(loaded);
     } catch (_) {
-      if (context.mounted) _snack(context, 'Could not load image');
+      if (context.mounted) _snack(context, '画像の読み込みに失敗しました');
     }
   }
 
@@ -205,7 +205,7 @@ class EditorScreen extends ConsumerWidget {
   Future<void> _export(BuildContext context, WidgetRef ref) async {
     final loaded = ref.read(editorControllerProvider).image;
     if (loaded == null) {
-      _snack(context, 'Load an image first');
+      _snack(context, '先に画像を選択してください');
       return;
     }
     final chosen = await showExportSettingsDialog(
@@ -228,9 +228,12 @@ class EditorScreen extends ConsumerWidget {
         mimeType: chosen.format.mimeType,
       );
       if (!context.mounted) return;
-      _snack(context, shared ? 'Exported successfully' : 'Export dismissed');
+      _snack(
+        context,
+        shared ? '共有・書き出しが完了しました' : '共有・書き出しをキャンセルしました',
+      );
     } catch (_) {
-      if (context.mounted) _snack(context, 'Export failed');
+      if (context.mounted) _snack(context, '共有・書き出しに失敗しました');
     }
   }
 
@@ -239,7 +242,7 @@ class EditorScreen extends ConsumerWidget {
   Future<void> _saveToGallery(BuildContext context, WidgetRef ref) async {
     final loaded = ref.read(editorControllerProvider).image;
     if (loaded == null) {
-      _snack(context, 'Load an image first');
+      _snack(context, '先に画像を選択してください');
       return;
     }
     try {
@@ -254,9 +257,9 @@ class EditorScreen extends ConsumerWidget {
         name: 'pictedit_${DateTime.now().millisecondsSinceEpoch}',
       );
       if (!context.mounted) return;
-      _snack(context, 'Saved to Gallery');
+      _snack(context, '画像を保存しました');
     } catch (_) {
-      if (context.mounted) _snack(context, 'Save to Gallery failed');
+      if (context.mounted) _snack(context, '画像の保存に失敗しました');
     }
   }
 
@@ -283,7 +286,7 @@ class EditorScreen extends ConsumerWidget {
       ref.read(editorControllerProvider.notifier).crop(cropRect, cropped);
       ref.read(cropControllerProvider.notifier).cancel();
     } catch (_) {
-      if (context.mounted) _snack(context, 'Crop failed');
+      if (context.mounted) _snack(context, '切り抜きに失敗しました');
     }
   }
 
