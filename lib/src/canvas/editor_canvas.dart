@@ -478,7 +478,7 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
   Future<void> _createTextual(Annotation base) async {
     final text = await showTextInputDialog(
       context,
-      title: base is CalloutAnnotation ? 'Callout' : 'Text',
+      title: base is CalloutAnnotation ? '吹き出し' : 'テキスト',
     );
     if (!mounted || text == null || text.trim().isEmpty) return;
     final controller = ref.read(editorControllerProvider.notifier);

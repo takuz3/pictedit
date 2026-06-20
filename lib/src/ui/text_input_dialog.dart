@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 Future<String?> showTextInputDialog(
   BuildContext context, {
   String initialText = '',
-  String title = 'Text',
+  String title = 'テキスト',
 }) {
   return showDialog<String>(
     context: context,
@@ -55,7 +55,7 @@ class _TextInputDialogState extends State<_TextInputDialog> {
         maxLines: null,
         textInputAction: TextInputAction.newline,
         decoration: const InputDecoration(
-          hintText: 'Enter text…',
+          hintText: 'テキストを入力…',
           border: OutlineInputBorder(),
         ),
         onSubmitted: (value) => Navigator.of(context).pop(value),
@@ -63,7 +63,7 @@ class _TextInputDialogState extends State<_TextInputDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: const Text('キャンセル'),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text),
