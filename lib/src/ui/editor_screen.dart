@@ -91,7 +91,7 @@ class EditorScreen extends ConsumerWidget {
                         value: _MenuAction.loadImage,
                         child: ListTile(
                           leading: Icon(Icons.image_outlined),
-                          title: Text('Load image…'),
+                          title: Text('画像を選択'),
                         ),
                       ),
                       PopupMenuItem(
@@ -99,7 +99,8 @@ class EditorScreen extends ConsumerWidget {
                         enabled: hasImage,
                         child: const ListTile(
                           leading: Icon(Icons.download),
-                          title: Text('Save to Gallery'),
+                          // Saves a separate copy (never overwrites the original).
+                          title: Text('コピーを保存'),
                         ),
                       ),
                       PopupMenuItem(
@@ -107,7 +108,7 @@ class EditorScreen extends ConsumerWidget {
                         enabled: hasImage,
                         child: const ListTile(
                           leading: Icon(Icons.ios_share),
-                          title: Text('Export / Share…'),
+                          title: Text('共有・書き出し'),
                         ),
                       ),
                       const PopupMenuDivider(),
@@ -116,7 +117,7 @@ class EditorScreen extends ConsumerWidget {
                         enabled: state.annotations.isNotEmpty,
                         child: const ListTile(
                           leading: Icon(Icons.layers_clear),
-                          title: Text('Clear annotations'),
+                          title: Text('編集をクリア'),
                         ),
                       ),
                       const PopupMenuDivider(),
