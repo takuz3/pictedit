@@ -581,6 +581,9 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final displaySize = constraints.biggest;
+          // The surface can be 0x0 for a frame on cold start or fold/unfold;
+          // CoordinateMapper (rightly) rejects empty sizes, so skip the frame.
+          if (displaySize.isEmpty) return const SizedBox.shrink();
           _viewportSize = displaySize;
           final mapper = _mapperFor(displaySize, loaded);
 
