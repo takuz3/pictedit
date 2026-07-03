@@ -37,8 +37,10 @@ void main() {
         end: const Offset(3, 4),
       );
       final handles = handlesFor(a);
-      expect(handles.map((h) => h.kind).toSet(),
-          {HandleKind.start, HandleKind.end});
+      expect(handles.map((h) => h.kind).toSet(), {
+        HandleKind.start,
+        HandleKind.end,
+      });
     });
 
     test('callout exposes four corners plus a tail handle', () {
@@ -56,15 +58,24 @@ void main() {
       expect(tail.position, const Offset(10, 10));
     });
 
-    test('text exposes no resize handles (move-only)', () {
+    test('text exposes four corner handles on its bounds', () {
       final t = TextAnnotation(
         id: 't',
         color: red,
-        text: 'hi',
+        text: 'hi', // length 2
         fontSize: 10,
         position: Offset.zero,
       );
-      expect(handlesFor(t), isEmpty);
+      // bounds = (0,0, 20, 14): fontSize*len wide, fontSize*1.4 tall.
+      final handles = handlesFor(t);
+      expect(handles.map((h) => h.kind).toSet(), {
+        HandleKind.topLeft,
+        HandleKind.topRight,
+        HandleKind.bottomLeft,
+        HandleKind.bottomRight,
+      });
+      final br = handles.firstWhere((h) => h.kind == HandleKind.bottomRight);
+      expect(br.position, const Offset(20, 14));
     });
   });
 
@@ -76,8 +87,9 @@ void main() {
         strokeWidth: 2,
         rect: const Rect.fromLTWH(0, 0, 10, 10),
       );
-      final out = applyHandleDrag(r, HandleKind.bottomRight,
-          const Offset(20, 30)) as RectangleAnnotation;
+      final out =
+          applyHandleDrag(r, HandleKind.bottomRight, const Offset(20, 30))
+              as RectangleAnnotation;
       expect(out.rect, const Rect.fromLTRB(0, 0, 20, 30));
     });
 
@@ -88,8 +100,9 @@ void main() {
         strokeWidth: 2,
         rect: const Rect.fromLTWH(0, 0, 10, 10),
       );
-      final out = applyHandleDrag(r, HandleKind.topLeft, const Offset(-5, -5))
-          as RectangleAnnotation;
+      final out =
+          applyHandleDrag(r, HandleKind.topLeft, const Offset(-5, -5))
+              as RectangleAnnotation;
       expect(out.rect, const Rect.fromLTRB(-5, -5, 10, 10));
     });
 
@@ -101,8 +114,9 @@ void main() {
         start: const Offset(0, 0),
         end: const Offset(10, 0),
       );
-      final out = applyHandleDrag(a, HandleKind.end, const Offset(40, 50))
-          as ArrowAnnotation;
+      final out =
+          applyHandleDrag(a, HandleKind.end, const Offset(40, 50))
+              as ArrowAnnotation;
       expect(out.start, const Offset(0, 0));
       expect(out.end, const Offset(40, 50));
     });
@@ -116,8 +130,9 @@ void main() {
         position: const Offset(50, 50),
         anchor: const Offset(10, 10),
       );
-      final out = applyHandleDrag(co, HandleKind.tail, const Offset(5, 5))
-          as CalloutAnnotation;
+      final out =
+          applyHandleDrag(co, HandleKind.tail, const Offset(5, 5))
+              as CalloutAnnotation;
       expect(out.anchor, const Offset(5, 5));
       expect(out.position, co.position); // box unchanged
     });
@@ -133,8 +148,26 @@ void main() {
         padding: 0,
       );
       // boxRect = (0,0, 20, 14). Drag bottomRight down so height -> 28.
-      final out = applyHandleDrag(co, HandleKind.bottomRight,
-          const Offset(40, 28)) as CalloutAnnotation;
+      final out =
+          applyHandleDrag(co, HandleKind.bottomRight, const Offset(40, 28))
+              as CalloutAnnotation;
+      expect(out.fontSize, closeTo(20, 0.001)); // 28 / 1.4
+      expect(out.position, Offset.zero); // top-left pinned
+    });
+
+    test('text corner resize scales font and pins the opposite corner '
+        '(same rule as callout)', () {
+      final t = TextAnnotation(
+        id: 't',
+        color: red,
+        text: 'ab', // length 2
+        fontSize: 10,
+        position: Offset.zero,
+      );
+      // bounds = (0,0, 20, 14). Drag bottomRight down so height -> 28.
+      final out =
+          applyHandleDrag(t, HandleKind.bottomRight, const Offset(40, 28))
+              as TextAnnotation;
       expect(out.fontSize, closeTo(20, 0.001)); // 28 / 1.4
       expect(out.position, Offset.zero); // top-left pinned
     });
