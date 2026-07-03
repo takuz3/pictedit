@@ -152,8 +152,9 @@ class AnnotationPainter extends CustomPainter {
 
     final angle = math.atan2(dy, dx);
     // Head size scales with stroke thickness, clamped for readability.
-    final headLength =
-        (a.strokeWidth * mapper.scale * 4).clamp(12.0, 48.0).toDouble();
+    final headLength = (a.strokeWidth * mapper.scale * 4)
+        .clamp(12.0, 48.0)
+        .toDouble();
     const headAngle = math.pi / 7;
 
     final p1 = Offset(
@@ -186,35 +187,86 @@ class AnnotationPainter extends CustomPainter {
 
   void _paintCallout(Canvas canvas, CalloutAnnotation a) {
     final scale = mapper.scale;
-    final painter = _layoutText(a.text, Colors.white, a.fontSize * scale);
+    // Outline width in image-space pixels (scaled on draw), proportional to
+    // the text size.
+    final strokeWidth = (a.fontSize * 0.18).clamp(4.0, 8.0);
+    // Text in the user-selected hue, darkened until readable on the white
+    // bubble (bright colors like yellow or cyan would otherwise wash out).
+    final hsl = HSLColor.fromColor(a.color);
+    final textColor = hsl
+        .withLightness(math.min(hsl.lightness, 0.45))
+        .toColor();
+    final painter = _layoutText(a.text, textColor, a.fontSize * scale);
     final pad = a.padding * scale;
     // Derive the bubble from the model's boxRect so drawing, hit testing and
     // resize handles all agree on the same geometry.
     final box = mapper.toDisplayRect(a.boxRect);
     final anchor = mapper.toDisplay(a.anchor);
 
-    final fill = Paint()
-      ..style = PaintingStyle.fill
-      ..color = a.color
-      ..isAntiAlias = true;
+    // Tail proportions are derived from the image-space box and scaled, so the
+    // export (scale == 1) renders the same shape as the on-screen canvas.
+    final imageBox = a.boxRect;
+    final tailBaseWidth = (imageBox.width * 0.30).clamp(24.0, 64.0) * scale;
+    final tailLength = (imageBox.height * 0.35).clamp(20.0, 60.0) * scale;
+    // Keep the tail visibly wide near its tip too: with a distant anchor a
+    // plain triangle degenerates into a hairline sliver, so the tail is a
+    // trapezoid whose short end is centered on the anchor point.
+    final tailTipWidth = math.max(8.0 * scale, tailBaseWidth * 0.3);
 
-    // Bubble body.
-    final rrect = RRect.fromRectAndRadius(box, const Radius.circular(8));
-    canvas.drawRRect(rrect, fill);
-
-    // Tail: a triangle from the bubble edge toward the anchor point.
-    final tailBase = _nearestEdgePoint(box, anchor);
-    final perpendicular = Offset(-(anchor - tailBase).dy, (anchor - tailBase).dx);
-    final norm = perpendicular.distance == 0
+    // The tail points at the anchor. If the anchor sits inside the bubble (the
+    // box grows with the text and can swallow it, e.g. tap-placed callouts),
+    // fall back to a classic downward tail of proportional length.
+    final tailTip = box.inflate(2 * scale).contains(anchor)
+        ? box.bottomCenter + Offset(tailLength * 0.25, tailLength)
+        : anchor;
+    final tailBase = _nearestEdgePoint(box, tailTip);
+    final direction = tailTip - tailBase;
+    final unit = direction.distance == 0
         ? Offset.zero
-        : perpendicular / perpendicular.distance;
-    final half = norm * (8 * scale);
+        : direction / direction.distance;
+    final perp = Offset(-unit.dy, unit.dx);
+    final halfBase = perp * (tailBaseWidth / 2);
+    final halfTip = perp * (tailTipWidth / 2);
+    // Sink the base into the bubble by at least the outline width so the
+    // union merges seamlessly and the outline reads as one continuous stroke.
+    final sunkBase = tailBase - unit * (strokeWidth * scale);
+
+    final bubble = Path()
+      ..addRRect(RRect.fromRectAndRadius(box, Radius.circular(8 * scale)));
     final tail = Path()
-      ..moveTo(tailBase.dx + half.dx, tailBase.dy + half.dy)
-      ..lineTo(anchor.dx, anchor.dy)
-      ..lineTo(tailBase.dx - half.dx, tailBase.dy - half.dy)
+      ..moveTo(sunkBase.dx + halfBase.dx, sunkBase.dy + halfBase.dy)
+      ..lineTo(tailTip.dx + halfTip.dx, tailTip.dy + halfTip.dy)
+      ..lineTo(tailTip.dx - halfTip.dx, tailTip.dy - halfTip.dy)
+      ..lineTo(sunkBase.dx - halfBase.dx, sunkBase.dy - halfBase.dy)
       ..close();
-    canvas.drawPath(tail, fill);
+    final shape = Path.combine(PathOperation.union, bubble, tail);
+
+    // Soft drop shadow for legibility over photos.
+    canvas.drawPath(
+      shape.shift(Offset(0, 1.5 * scale)),
+      Paint()
+        ..color = const Color(0x40000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2.5 * scale)
+        ..isAntiAlias = true,
+    );
+
+    // White bubble with an outline in the user-selected color.
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.fill
+        ..color = Colors.white.withValues(alpha: 0.95)
+        ..isAntiAlias = true,
+    );
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = a.color
+        ..strokeWidth = strokeWidth * scale
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true,
+    );
 
     painter.paint(canvas, Offset(box.left + pad, box.top + pad));
   }
@@ -263,8 +315,9 @@ class AnnotationPainter extends CustomPainter {
       rect.centerLeft,
       rect.centerRight,
     ];
-    return candidates.reduce((a, b) =>
-        (a - target).distance <= (b - target).distance ? a : b);
+    return candidates.reduce(
+      (a, b) => (a - target).distance <= (b - target).distance ? a : b,
+    );
   }
 
   @override
