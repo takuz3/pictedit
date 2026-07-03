@@ -15,7 +15,14 @@ import 'about_screen.dart';
 import 'export_settings_dialog.dart';
 import 'text_input_dialog.dart';
 
-enum _MenuAction { loadImage, exportImage, saveToGallery, clearAll, help, about }
+enum _MenuAction {
+  loadImage,
+  exportImage,
+  saveToGallery,
+  clearAll,
+  help,
+  about,
+}
 
 /// Top-level editing screen: a toolbar over the interactive canvas.
 class EditorScreen extends ConsumerWidget {
@@ -171,9 +178,9 @@ class EditorScreen extends ConsumerWidget {
       case _MenuAction.help:
         _showHelp(context);
       case _MenuAction.about:
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
     }
   }
 
@@ -228,10 +235,7 @@ class EditorScreen extends ConsumerWidget {
         mimeType: chosen.format.mimeType,
       );
       if (!context.mounted) return;
-      _snack(
-        context,
-        shared ? '共有・書き出しが完了しました' : '共有・書き出しをキャンセルしました',
-      );
+      _snack(context, shared ? '共有・書き出しが完了しました' : '共有・書き出しをキャンセルしました');
     } catch (_) {
       if (context.mounted) _snack(context, '共有・書き出しに失敗しました');
     }
@@ -319,9 +323,7 @@ class _HelpDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: const Text('PictEdit の使い方'),
       // Constrain height so long content scrolls rather than overflowing.
       content: SizedBox(
@@ -345,10 +347,7 @@ class _HelpDialog extends StatelessWidget {
                 '↩️ 操作の取り消し・やり直し',
                 '間違えても大丈夫です。上部メニューの矢印アイコンで、いつでも前の状態に戻したり、やり直したりできます。',
               ),
-              _HelpEntry(
-                '🗑️ 編集のクリア',
-                '上部メニューのゴミ箱アイコンで、追加した編集をすべて消去できます。',
-              ),
+              _HelpEntry('🗑️ 編集のクリア', '上部メニューのゴミ箱アイコンで、追加した編集をすべて消去できます。'),
               SizedBox(height: 8),
               _HelpSection('◆ 便利な機能'),
               _HelpEntry(
@@ -398,9 +397,9 @@ class _HelpSection extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -428,10 +427,7 @@ class _HelpEntry extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            body,
-            style: theme.textTheme.bodyMedium?.copyWith(height: 1.4),
-          ),
+          Text(body, style: theme.textTheme.bodyMedium?.copyWith(height: 1.4)),
         ],
       ),
     );
@@ -564,31 +560,49 @@ class _Toolbar extends ConsumerWidget {
               ],
             ),
             const _VDivider(),
-            // Size: stroke width or font size depending on context.
-            if (isTextualContext)
-              Wrap(
-                spacing: 4,
-                children: [
-                  for (final size in _fontPresets)
-                    ChoiceChip(
-                      label: Text('${size.toInt()}pt'),
-                      selected: currentFont == size,
-                      onSelected: (_) => applyFont(size),
-                    ),
-                ],
-              )
-            else
-              Wrap(
-                spacing: 4,
-                children: [
-                  for (final width in _strokePresets)
-                    ChoiceChip(
-                      label: Text('${width.toInt()}'),
-                      selected: currentStroke == width,
-                      onSelected: (_) => applyStroke(width),
-                    ),
-                ],
-              ),
+            // Size: stroke width or font size depending on context. Both chip
+            // sets stay laid out (the hidden one keeps its size) so switching
+            // tools never reflows the toolbar — a taller toolbar would shrink
+            // the canvas, which must stay full width outside crop mode.
+            Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                Visibility(
+                  visible: isTextualContext,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Wrap(
+                    spacing: 4,
+                    children: [
+                      for (final size in _fontPresets)
+                        ChoiceChip(
+                          label: Text('${size.toInt()}pt'),
+                          selected: currentFont == size,
+                          onSelected: (_) => applyFont(size),
+                        ),
+                    ],
+                  ),
+                ),
+                Visibility(
+                  visible: !isTextualContext,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Wrap(
+                    spacing: 4,
+                    children: [
+                      for (final width in _strokePresets)
+                        ChoiceChip(
+                          label: Text('${width.toInt()}'),
+                          selected: currentStroke == width,
+                          onSelected: (_) => applyStroke(width),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
