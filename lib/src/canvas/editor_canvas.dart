@@ -69,6 +69,10 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
   /// Handle hit radius in display pixels.
   static const double _handleHitRadius = 16;
 
+  /// Horizontal canvas inset while cropping, so the crop handles stay clear of
+  /// the OS edge-swipe (back) gesture zone on devices like the Galaxy Z Fold.
+  static const double _cropModeInset = 40;
+
   // --- Zoom / pan state -----------------------------------------------------
   static const double _minScale = 1.0;
   static const double _maxScale = 5.0;
@@ -400,7 +404,9 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
   /// Applies an incremental two-finger zoom (about the focal point) plus pan,
   /// clamped to [_minScale].._maxScale and kept within the viewport.
   void _applyZoom(ScaleUpdateDetails d) {
-    final deltaScale = _lastGestureScale == 0 ? 1.0 : d.scale / _lastGestureScale;
+    final deltaScale = _lastGestureScale == 0
+        ? 1.0
+        : d.scale / _lastGestureScale;
     _lastGestureScale = d.scale;
 
     final m = _viewTransform.value;
@@ -410,8 +416,10 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
 
     final focal = d.localFocalPoint; // viewport space
     // Scale about the focal point, then pan by the focal movement (viewport).
-    var tx = focal.dx - applied * (focal.dx - m.storage[12]) + d.focalPointDelta.dx;
-    var ty = focal.dy - applied * (focal.dy - m.storage[13]) + d.focalPointDelta.dy;
+    var tx =
+        focal.dx - applied * (focal.dx - m.storage[12]) + d.focalPointDelta.dx;
+    var ty =
+        focal.dy - applied * (focal.dy - m.storage[13]) + d.focalPointDelta.dy;
 
     // Keep the scaled content covering the viewport (no empty margins).
     final minTx = _viewportSize.width * (1 - newScale);
@@ -429,7 +437,10 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     if (ref.read(cropControllerProvider) != null) return;
     final down = _pointerDownDisplay;
     if (down == null) return;
-    final mapper = _mapperFor(_viewportSize, ref.read(editorControllerProvider).image);
+    final mapper = _mapperFor(
+      _viewportSize,
+      ref.read(editorControllerProvider).image,
+    );
     final tool = ref.read(toolControllerProvider);
     final point = mapper.clampToImage(mapper.toImage(down));
     switch (tool.tool) {
@@ -550,71 +561,95 @@ class _EditorCanvasState extends ConsumerState<EditorCanvas> {
     final cropping = cropBox != null;
     final peeking = ref.watch(peekControllerProvider);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final displaySize = constraints.biggest;
-        _viewportSize = displaySize;
-        final mapper = _mapperFor(displaySize, loaded);
+    // Entering crop mode resets the zoom: zoom gestures are suspended during
+    // crop anyway, and an identity view guarantees the unclipped canvas
+    // (Clip.none below) never paints outside the inset gutter.
+    ref.listen(cropControllerProvider, (previous, next) {
+      if (previous == null && next != null) {
+        _viewTransform.value = Matrix4.identity();
+      }
+    });
 
-        // Peeking hides annotations to reveal the underlying base image.
-        final annotations =
-            peeking ? const <Annotation>[] : state.annotations;
+    // While cropping, inset the canvas horizontally so the crop handles stay
+    // reachable inside the OS edge-swipe zone. Shrinking the LayoutBuilder's
+    // constraints keeps the CoordinateMapper, painting, and hit testing in
+    // sync on every animation frame, since they all derive from displaySize.
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+      padding: EdgeInsets.symmetric(horizontal: cropping ? _cropModeInset : 0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final displaySize = constraints.biggest;
+          _viewportSize = displaySize;
+          final mapper = _mapperFor(displaySize, loaded);
 
-        // Listener captures the raw pointer-down (scene space) for precise hit
-        // testing; painting fills the canvas.
-        final content = Listener(
-          behavior: HitTestBehavior.opaque,
-          onPointerDown: (e) => _pointerDownDisplay = e.localPosition,
-          child: RepaintBoundary(
-            child: SizedBox.fromSize(
-              size: displaySize,
-              child: Stack(
-                children: [
-                  // Annotations (dimmed while cropping, hidden while peeking).
-                  Opacity(
-                    opacity: cropping ? 0.35 : 1.0,
-                    child: CustomPaint(
-                      size: displaySize,
-                      painter: AnnotationPainter(
-                        mapper: mapper,
-                        annotations: annotations,
-                        draft: _draft,
-                        image: loaded?.image,
-                        // Hide selection chrome under the crop mask / on peek.
-                        selectedId:
-                            (cropping || peeking) ? null : state.selectedId,
+          // Peeking hides annotations to reveal the underlying base image.
+          final annotations = peeking
+              ? const <Annotation>[]
+              : state.annotations;
+
+          // Listener captures the raw pointer-down (scene space) for precise hit
+          // testing; painting fills the canvas.
+          final content = Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => _pointerDownDisplay = e.localPosition,
+            child: RepaintBoundary(
+              child: SizedBox.fromSize(
+                size: displaySize,
+                child: Stack(
+                  children: [
+                    // Annotations (dimmed while cropping, hidden while peeking).
+                    Opacity(
+                      opacity: cropping ? 0.35 : 1.0,
+                      child: CustomPaint(
+                        size: displaySize,
+                        painter: AnnotationPainter(
+                          mapper: mapper,
+                          annotations: annotations,
+                          draft: _draft,
+                          image: loaded?.image,
+                          // Hide selection chrome under the crop mask / on peek.
+                          selectedId: (cropping || peeking)
+                              ? null
+                              : state.selectedId,
+                        ),
                       ),
                     ),
-                  ),
-                  if (cropping)
-                    CustomPaint(
-                      size: displaySize,
-                      painter: CropPainter(mapper: mapper, cropBox: cropBox),
-                    ),
-                ],
+                    if (cropping)
+                      CustomPaint(
+                        size: displaySize,
+                        painter: CropPainter(mapper: mapper, cropBox: cropBox),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-        );
+          );
 
-        // InteractiveViewer renders our transform (driven manually via
-        // [_viewTransform]); its own pan/scale are disabled so single-finger
-        // gestures can draw. Two-finger gestures zoom/pan (handled in
-        // [_onInteractionUpdate] / [_applyZoom]). Because all pointer positions
-        // are converted through the same controller (toScene), the existing
-        // CoordinateMapper / hit-testing stays correct at any zoom. Zoom is
-        // suspended while cropping to keep crop handles unambiguous.
-        return InteractiveViewer(
-          transformationController: _viewTransform,
-          panEnabled: false,
-          scaleEnabled: false,
-          clipBehavior: Clip.hardEdge,
-          onInteractionStart: (d) => _onInteractionStart(d, mapper),
-          onInteractionUpdate: (d) => _onInteractionUpdate(d, mapper),
-          onInteractionEnd: _onInteractionEnd,
-          child: content,
-        );
-      },
+          // InteractiveViewer renders our transform (driven manually via
+          // [_viewTransform]); its own pan/scale are disabled so single-finger
+          // gestures can draw. Two-finger gestures zoom/pan (handled in
+          // [_onInteractionUpdate] / [_applyZoom]). Because all pointer positions
+          // are converted through the same controller (toScene), the existing
+          // CoordinateMapper / hit-testing stays correct at any zoom. Zoom is
+          // suspended while cropping to keep crop handles unambiguous.
+          //
+          // While cropping the clip is lifted so crop handles on the canvas
+          // edge can draw their outer half into the inset gutter; the view is
+          // reset to identity on crop entry, so nothing else overflows.
+          return InteractiveViewer(
+            transformationController: _viewTransform,
+            panEnabled: false,
+            scaleEnabled: false,
+            clipBehavior: cropping ? Clip.none : Clip.hardEdge,
+            onInteractionStart: (d) => _onInteractionStart(d, mapper),
+            onInteractionUpdate: (d) => _onInteractionUpdate(d, mapper),
+            onInteractionEnd: _onInteractionEnd,
+            child: content,
+          );
+        },
+      ),
     );
   }
 }
