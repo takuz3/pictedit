@@ -2,7 +2,15 @@
 
 写真やスクリーンショットに、矢印・枠・文字などの注釈をさっと入れられるシンプルな画像注釈アプリです。
 
-提供終了した Skitch のような「選んで、書き込んで、共有する」手軽さを、Android / iOS で使える形で再現することを目指して作りました。
+Android / iOS 版の提供が終了した Skitch に着想を得て、スマートフォンの写真に手軽に書き込めるアプリを目指して作りました。
+
+個人開発のアプリであり、Skitch および Evernote とは関係ありません。
+
+<p>
+  <img src="docs/screenshots/edit.jpg" width="240" alt="編集画面">
+  <img src="docs/screenshots/menu.jpg" width="240" alt="注釈を付けてメニューを開いた画面">
+  <img src="docs/screenshots/export.jpg" width="240" alt="共有・書き出しの設定画面">
+</p>
 
 ## 特徴
 
