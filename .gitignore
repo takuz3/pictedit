@@ -46,3 +46,13 @@ app.*.map.json
 
 # Claude Code local (per-user) settings
 .claude/settings.local.json
+
+# Secrets / signing files (never commit)
+.env
+google-services.json
+GoogleService-Info.plist
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
