@@ -1,17 +1,30 @@
-# skitch_lite
+# PictEdit
 
-A new Flutter project.
+写真やスクリーンショットに、矢印・枠・文字などの注釈をさっと入れられるシンプルな画像注釈アプリです。
 
-## Getting Started
+提供終了した Skitch のような「選んで、書き込んで、共有する」手軽さを、Android / iOS で使える形で再現することを目指して作りました。
 
-This project is a starting point for a Flutter application.
+## 特徴
 
-A few resources to get you started if this is your first Flutter project:
+- 矢印、四角形、楕円、テキスト、吹き出し（コールアウト）で注釈を付けられます
+- 塗りつぶしで、見せたくない部分を黒塗りできます
+- 色と線の太さを変更できます
+- トリミング（クロップ）に対応しています
+- 注釈は元画像の座標で保持されるため、拡大表示中でも書き出し結果がずれません
+- 書き出しは PNG / JPEG に対応。JPEG 品質と、長辺の最大サイズ（1200 / 1920 / 2560px）の指定もできます
+- 保存と共有に対応しています
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## 開発
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Flutter で開発しています。
+
+```sh
+flutter pub get
+flutter run
+```
+
+## ブログ
+
+開発の経緯はこちらに書いています。
+
+https://tech.team-gs.com/
