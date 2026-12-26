@@ -51,8 +51,4 @@
             <data android:scheme="mailto"/>
         </intent>
     </queries>
-    <!-- Note: the in_app_purchase plugin contributes the
-         com.android.vending.BILLING permission via manifest merge, so it does
-         not need to be declared here. -->
-
 </manifest>
