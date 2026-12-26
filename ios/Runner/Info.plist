@@ -17,9 +17,9 @@
 	<key>CFBundleName</key>
 	<string>pictedit</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>pictedit needs access to your photo library to load images for annotation.</string>
+	<string>注釈を付ける画像を読み込むために、写真ライブラリへアクセスします。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>pictedit needs permission to save your annotated images to your photo library.</string>
+	<string>注釈を付けた画像を写真ライブラリに保存するために使用します。</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
