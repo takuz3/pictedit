@@ -1,18 +1,18 @@
 /// Static, easy-to-swap configuration shown on the About screen.
 ///
-/// Everything here is a placeholder meant to be replaced before release —
-/// search for `TODO(about)` to find each value that needs real data.
+/// Search for `TODO(about)` to find values that are still placeholders and
+/// must be replaced before release.
 class AboutConfig {
   AboutConfig._();
 
   /// Display name shown on the About screen and license page.
   static const String appName = 'PictEdit';
 
-  /// TODO(about): replace with the real author / studio name.
-  static const String authorName = '（作者名）';
+  /// Author name shown on the About screen.
+  static const String authorName = 'takuz3';
 
-  /// TODO(about): replace with the real support email address.
-  static const String contactEmail = 'support@example.com';
+  /// Public support address (same as the store listing contact).
+  static const String contactEmail = 'takuz3.dev@gmail.com';
 
   /// Subject line pre-filled in the mailto: draft.
   static const String contactSubject = 'PictEdit お問い合わせ';
