@@ -47,7 +47,7 @@ flutter run
 
 開発の経緯はこちらに書いています。
 
-https://tech.team-gs.com/
+https://tech.team-gs.com/pictedit/
 
 ## アイコンについて
 
